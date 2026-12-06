@@ -68,10 +68,23 @@ steps:
           # warning, and native modules built for the wrong architecture).
           platform: linux/amd64
           workdir: /workdir
+          # The container runs as root over a bind mount owned by the host user.
+          # OrbStack on macOS rewrites the ownership; a native Linux agent
+          # (ryzen-linux) keeps the host uid, and git then refuses the checkout
+          # with "fatal: detected dubious ownership in repository at '/workdir'"
+          # -- which killed the release at its first `git fetch --tags`. Passed
+          # through git's own config-from-environment channel so every git
+          # invocation in the step, including the ones inside scripts, accepts
+          # the mount without editing the checkout.
           environment:
             - DOPPLER_TOKEN
             - BUILDKITE_AGENT_ACCESS_TOKEN
             - BUILDKITE_BUILD_ID
+            - GIT_CONFIG_COUNT=2
+            - GIT_CONFIG_KEY_0=safe.directory
+            - GIT_CONFIG_VALUE_0=/workdir
+            - GIT_CONFIG_KEY_1=safe.directory
+            - GIT_CONFIG_VALUE_1=*
     commands:
       - |
         if ! command -v gh >/dev/null 2>&1; then
